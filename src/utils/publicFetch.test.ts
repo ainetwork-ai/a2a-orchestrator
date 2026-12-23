@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { AddressInfo } from "node:net";
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { assertPublicUrl, isPublicAddress, publicFetch } from "./publicFetch";
 
 test("private, loopback, link-local and mapped addresses are not public", () => {
@@ -29,4 +32,22 @@ test("a name that resolves to loopback never reaches the server", async () => {
   await assert.rejects(publicFetch(`http://127.0.0.1:${port}/`, { method: "POST", body: "{}" }));
   assert.equal(hits, 0);
   server.close();
+});
+
+test("goes out through the proxy when one is set, even for localhost names", async () => {
+  const seen: string[] = [];
+  const proxy = createServer();
+  proxy.on("connect", (req, socket) => {
+    seen.push(req.url!);
+    socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+  });
+  await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+  const { port } = proxy.address() as AddressInfo;
+  const script = `const { publicFetch } = require(${JSON.stringify(join(__dirname, "publicFetch"))});
+    (async () => { for (const u of ["https://agent.example/", "https://localhost/"]) await publicFetch(u).catch(() => {}); })();`;
+  await promisify(execFile)(process.execPath, [...process.execArgv.filter((a) => !a.startsWith("--test")), "-e", script], {
+    env: { ...process.env, HTTPS_PROXY: `http://127.0.0.1:${port}`, NO_PROXY: "localhost,127.0.0.1" },
+  });
+  proxy.close();
+  assert.deepEqual(seen, ["agent.example:443", "localhost:443"]);
 });
