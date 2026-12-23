@@ -4,6 +4,7 @@ import { A2AClient } from "@a2a-js/sdk/client";
 import { MessageSendParams, Message as A2AMessage } from "@a2a-js/sdk";
 import { v4 as uuidv4 } from "uuid";
 import { Message, AgentPersona } from "../types";
+import { publicFetch } from "../utils/publicFetch";
 import { HEADER_THREAD_ID, HEADER_AGENT_ID, sanitizeHeaderValue } from "../utils/headers";
 
 export class Agent {
@@ -32,14 +33,11 @@ export class Agent {
     // Both callers await the same in-flight promise.
     if (!this.initializingClient) {
       console.log(`[${this.persona.name}] Initializing A2A client from: ${this.persona.a2aUrl}`);
-      // Capture the original fetch reference so tests that mock global fetch
-      // don't cause infinite recursion through customFetch.
-      const originalFetch = fetch;
       const customFetch: typeof fetch = (input, init) => {
         const headers = new Headers(init?.headers);
         if (this.threadId) headers.set(HEADER_THREAD_ID, sanitizeHeaderValue(this.threadId));
         headers.set(HEADER_AGENT_ID, sanitizeHeaderValue(this.persona.name));
-        return originalFetch(input, { ...init, headers });
+        return publicFetch(input, { ...init, headers });
       };
       this.initializingClient = A2AClient.fromCardUrl(this.persona.a2aUrl, { fetchImpl: customFetch })
         .then(client => { this.a2aClient = client; return client; });

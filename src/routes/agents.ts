@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 // @ts-ignore - ESM import in CommonJS environment
 import { A2AClient } from "@a2a-js/sdk/client";
 import AgentService from "../services/agentService";
+import { assertPublicUrl, BlockedUrlError, publicFetch } from "../utils/publicFetch";
 
 const router = Router();
 
@@ -42,10 +43,11 @@ router.post("/import", async (req: Request, res: Response) => {
       });
     }
 
+    assertPublicUrl(a2aUrl);
     console.log(`[Agent Import] Fetching agent info from: ${a2aUrl}`);
 
     // Create A2A client from card URL
-    const client = await A2AClient.fromCardUrl(a2aUrl);
+    const client = await A2AClient.fromCardUrl(a2aUrl, { fetchImpl: publicFetch });
 
     // Access card from client's internal structure
     // @ts-ignore - accessing internal card property
@@ -53,7 +55,7 @@ router.post("/import", async (req: Request, res: Response) => {
 
     if (!card) {
       // Fallback: fetch card directly from URL
-      const response = await fetch(a2aUrl);
+      const response = await publicFetch(a2aUrl);
       if (!response.ok) {
         return res.status(400).json({
           error: `Failed to fetch agent card: ${response.statusText}`
@@ -91,8 +93,12 @@ router.post("/import", async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error("Error importing agent:", error);
+    if (error instanceof BlockedUrlError) {
+      return res.status(400).json({ error: error.message });
+    }
+    // The cause can quote the fetched page, so it stays in the log.
     res.status(500).json({
-      error: error.message || "Failed to import agent from A2A URL"
+      error: "Failed to import agent from A2A URL"
     });
   }
 });
