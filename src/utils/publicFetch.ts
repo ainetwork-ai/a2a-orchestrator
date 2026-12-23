@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from "dns";
 import { BlockList, isIP } from "net";
-import { Agent, fetch as undiciFetch } from "undici";
+import { Agent, ProxyAgent, fetch as undiciFetch, type Dispatcher } from "undici";
 
 // Agent URLs come from anonymous callers, and this server sits inside the office network. Requests to
 // them may only leave for public addresses. The check runs on the address the socket connects to, so
@@ -48,7 +48,12 @@ export function assertPublicUrl(value: string | URL): URL {
   return url;
 }
 
-const dispatcher = new Agent({
+// Hosted containers have no direct route out: the platform's proxy is the only exit, and it resolves
+// names and refuses private addresses itself. NO_PROXY is ignored on purpose, because it lists
+// localhost, which these requests must not reach.
+const proxyUrl = process.env.HTTPS_PROXY || process.env.https_proxy;
+
+const dispatcher: Dispatcher = proxyUrl ? new ProxyAgent(proxyUrl) : new Agent({
   connect: {
     lookup: (hostname, options, callback) => {
       dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
