@@ -6,6 +6,7 @@ import threadsRouter from "./routes/threads";
 import agentsRouter from "./routes/agents";
 import reportsRouter from "./routes/reports";
 import ingestRouter from "./routes/ingest";
+import { ingestAuth } from "./middleware/ingestAuth";
 import ThreadManager from "./world/threadManager";
 import ReportService from "./services/reportService";
 import { initStateStore } from "./utils/state";
@@ -86,8 +87,9 @@ app.get("/api/health", (req, res) => {
 });
 
 // Routes
-app.use("/api/chat", chatRouter);
-app.use("/api/threads", threadsRouter);
+// Conversations are other services' data: only a caller holding the shared token may read or write them.
+app.use("/api/chat", ingestAuth, chatRouter);
+app.use("/api/threads", ingestAuth, threadsRouter);
 app.use("/api/agents", agentsRouter);
 app.use("/api/reports", reportsRouter);
 app.use("/api/ingest", ingestRouter);
