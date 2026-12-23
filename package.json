@@ -21,6 +21,7 @@
     "express": "^4.21.2",
     "openai": "^6.16.0",
     "umap-js": "^1.4.0",
+    "undici": "^6.29.2",
     "uuid": "^10.0.0"
   },
   "devDependencies": {
