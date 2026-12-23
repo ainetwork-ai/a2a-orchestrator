@@ -1,3 +1,4 @@
+import { ingestAuth } from "../middleware/ingestAuth";
 import { Router, Request, Response } from "express";
 import ReportService from "../services/reportService";
 import {
@@ -95,7 +96,7 @@ router.get("/", async (req: Request, res: Response) => {
  * - status: "pending" | "processing" | "completed" | "failed"
  * - report?: Report - If cached, returns immediately
  */
-router.post("/", async (req: Request, res: Response) => {
+router.post("/", ingestAuth, async (req: Request, res: Response) => {
   try {
     const {
       threadIds,
@@ -283,7 +284,7 @@ router.get("/:jobId", async (req: Request, res: Response) => {
  * - success: boolean
  * - job: Updated job metadata
  */
-router.patch("/:jobId", async (req: Request, res: Response) => {
+router.patch("/:jobId", ingestAuth, async (req: Request, res: Response) => {
   try {
     const { jobId } = req.params;
     const { title, description, tags } = req.body;
@@ -356,7 +357,7 @@ router.patch("/:jobId", async (req: Request, res: Response) => {
  * Body:
  * - threadIds?: string[] - Specific params to invalidate (optional, all if empty)
  */
-router.delete("/cache", async (req: Request, res: Response) => {
+router.delete("/cache", ingestAuth, async (req: Request, res: Response) => {
   try {
     const { threadIds, startDate, endDate } = req.body;
 
@@ -393,7 +394,7 @@ router.delete("/cache", async (req: Request, res: Response) => {
  * - success: boolean
  * - message: string
  */
-router.delete("/:jobId", async (req: Request, res: Response) => {
+router.delete("/:jobId", ingestAuth, async (req: Request, res: Response) => {
   try {
     const { jobId } = req.params;
 
