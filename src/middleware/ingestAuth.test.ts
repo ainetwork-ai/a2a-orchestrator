@@ -36,3 +36,10 @@ test("server.ts puts the gate in front of every conversation route", () => {
   const source = readFileSync(join(process.cwd(), "src/server.ts"), "utf8");
   for (const path of ["/api/chat", "/api/threads"]) assert.ok(source.includes(`app.use("${path}", ingestAuth, `), path);
 });
+
+test("every report write asks for the token; reads stay open", () => {
+  const source = readFileSync(join(process.cwd(), "src/routes/reports.ts"), "utf8");
+  const routes = [...source.matchAll(/router\.(get|post|put|patch|delete)\("[^"]+", (ingestAuth, )?/g)];
+  assert.ok(routes.length >= 6);
+  for (const [text, method, gate] of routes) assert.equal(Boolean(gate), method !== "get", text);
+});
